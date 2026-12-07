@@ -247,18 +247,17 @@ try { document.documentElement.dataset.theme = localStorage.getItem("theme") ===
 
   .viewer { position: fixed; inset: 0; z-index: 50; display: none; }
   .viewer.open { display: block; }
-  .viewer .backdrop { position: absolute; inset: 0; background: rgb(8 14 14 / .65); backdrop-filter: blur(4px); }
-  .viewer .panel {
-    position: absolute; inset: 3vh 3vw; display: flex; flex-direction: column;
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
-    box-shadow: var(--shadow); overflow: hidden;
+  /* Full-screen reader: top bar hamesha nazar aata hai */
+  .viewer .panel { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .viewer .bar {
+    display: flex; align-items: center; gap: .75rem; padding: .6rem 1rem;
+    border-bottom: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow);
   }
-  .viewer .bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem 1rem; border-bottom: 1px solid var(--line); background: var(--tint); }
-  .viewer .bar strong { font-family: var(--font-head); font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .viewer .bar strong { flex: 1; min-width: 0; font-family: var(--font-head); font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .viewer .bar .btns { display: flex; gap: .5rem; flex-shrink: 0; }
   .viewer .btn { padding: .45rem .9rem; font-size: .85rem; }
   .viewer iframe { flex: 1; width: 100%; border: 0; background: var(--tint); }
-  @media (max-width: 600px) { .viewer .panel { inset: 0; border-radius: 0; } .viewer .btn.dl { display: none; } }
+  @media (max-width: 600px) { .viewer .btn.dl { display: none; } .viewer .bar strong { display: none; } .viewer .bar .btns { width: 100%; justify-content: space-between; } }
 
   @keyframes rise { from { opacity: 0; translate: 0 14px; } }
   .empty { color: var(--muted); grid-column: 1 / -1; text-align: center; padding: 3rem 0; }
@@ -340,14 +339,13 @@ try { document.documentElement.dataset.theme = localStorage.getItem("theme") ===
 
   <!-- PDF viewer popup -->
   <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-label="Book viewer">
-    <div class="backdrop" id="viewerClose"></div>
     <div class="panel">
       <div class="bar">
+        <button class="btn primary" id="viewerX" type="button">← Back to Modules</button>
         <strong id="viewerTitle"></strong>
         <div class="btns">
           <a class="btn dl" id="viewerDl" download>Download</a>
           <a class="btn" id="viewerNew" target="_blank" rel="noopener">New tab ↗</a>
-          <button class="btn" id="viewerX" type="button">Close ✕</button>
         </div>
       </div>
       <iframe id="viewerFrame" title="PDF viewer"></iframe>
@@ -476,12 +474,17 @@ function closeBook() {
   frame.src = "about:blank";
   document.body.style.overflow = "";
 }
+/* Browser/phone ka Back button bhi kaam karta hai: book kholne par history me entry banti hai */
 booksEl.addEventListener("click", (e) => {
-  const b = e.target.closest(".book"); if (b) openBook(b.dataset.file, b.dataset.title);
+  const b = e.target.closest(".book"); if (!b) return;
+  openBook(b.dataset.file, b.dataset.title);
+  history.pushState({ book: b.dataset.file }, "", "#read");
 });
-$("#viewerX").addEventListener("click", closeBook);
-$("#viewerClose").addEventListener("click", closeBook);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && viewer.classList.contains("open")) closeBook(); });
+$("#viewerX").addEventListener("click", () => {
+  if (history.state && history.state.book) history.back(); else closeBook();
+});
+window.addEventListener("popstate", () => { if (viewer.classList.contains("open")) closeBook(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && viewer.classList.contains("open")) $("#viewerX").click(); });
 renderTabs(); renderBooks();
 
 /* Cards */
